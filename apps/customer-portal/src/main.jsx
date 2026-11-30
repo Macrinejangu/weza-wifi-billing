@@ -7,6 +7,7 @@ import App from './App.jsx'
 import WezaAssist from './components/WezaAssist.jsx'
 import './App.css'
 import { CheckoutProvider } from './context/CheckoutContext.jsx'
+import "./ui-polish.css";
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
