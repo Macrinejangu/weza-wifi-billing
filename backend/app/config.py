@@ -22,6 +22,8 @@ def database_url(variable: str = "DATABASE_URL") -> URL:
         )
 
     url = make_url(value)
+    if url.drivername in {"postgres", "postgresql"}:
+        url = url.set(drivername="postgresql+psycopg")
 
     if url.drivername != "postgresql+psycopg":
         raise RuntimeError(
