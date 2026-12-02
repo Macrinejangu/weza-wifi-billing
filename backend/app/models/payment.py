@@ -16,6 +16,10 @@ from sqlalchemy.orm import relationship
 from app.db.base import Base, TimestampMixin
 
 
+# Reserved database idempotency key for the one hosted payment-only rehearsal.
+HOSTED_PAYMENT_TEST_KEY = "hosted-payment-test-v1"
+
+
 class Payment(TimestampMixin, Base):
     """One M-Pesa payment attempt. A purchase can have several."""
 

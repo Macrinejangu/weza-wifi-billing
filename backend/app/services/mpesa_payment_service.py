@@ -19,6 +19,7 @@ Safety rules enforced here:
     frees the pending slot. Anything uncertain leaves it pending.
 """
 import logging
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -36,6 +37,7 @@ from app.integrations.mpesa.errors import (
     DarajaTimeoutError,
 )
 from app.models import AdminAuditLog, Payment, Purchase, User
+from app.models.payment import HOSTED_PAYMENT_TEST_KEY
 from app.payments.masking import mask_phone
 from app.payments.payment_service_errors import (
     AccessAlreadyReserved,
@@ -47,6 +49,7 @@ from app.payments.payment_service_errors import (
     PurchaseNotPayable,
 )
 from app.payments.statuses import PaymentStatus
+from app.schemas.payment import normalise_kenyan_mobile
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +134,27 @@ def start_payment(
         db.rollback()
         raise PurchaseNotPayable()
 
+    test_key = None
+    if os.getenv("ENABLE_HOSTED_PAYMENT_TEST", "").lower() == "true":
+        try:
+            approved_phone = normalise_kenyan_mobile(os.getenv("DARAJA_TEST_PHONE", ""))
+        except ValueError:
+            db.rollback()
+            raise PurchaseNotPayable() from None
+        if (
+            staff_id is not None
+            or str(purchase.user_id) != os.getenv("HOSTED_PAYMENT_TEST_CUSTOMER_ID")
+            or str(purchase.package_id) != os.getenv("HOSTED_PAYMENT_TEST_PACKAGE_ID")
+            or purchase.package_name != "Presentation demo - 10 minutes"
+            or purchase.amount != 10
+            or phone_number != approved_phone
+            or purchase.device_mac_address is not None
+            or purchase.device_ip_address is not None
+        ):
+            db.rollback()
+            raise PurchaseNotPayable()
+        test_key = HOSTED_PAYMENT_TEST_KEY
+
     ensure_no_overlapping_payment(db, purchase)
 
     # Read what we need now: commit() expires the object.
@@ -140,6 +164,7 @@ def start_payment(
         purchase_id=purchase_id,
         amount=amount,
         phone_number=phone_number,
+        idempotency_key=test_key,
         status=PaymentStatus.PENDING.value,
         initiated_at=datetime.now(timezone.utc),
     )
@@ -148,6 +173,8 @@ def start_payment(
         db.flush()  # sends the INSERT, so the database can reject it now
     except IntegrityError:
         db.rollback()  # required after a failed flush; also releases the lock
+        if test_key and db.scalar(select(Payment.id).where(Payment.idempotency_key == test_key)):
+            raise PurchaseNotPayable() from None
         existing_id = db.scalar(
             select(Payment.id).where(
                 Payment.purchase_id == purchase_id,

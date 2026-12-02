@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import ActivationAttempt, Payment, Subscription, WiFiSession
+from app.models.payment import HOSTED_PAYMENT_TEST_KEY
 from app.services.access_auth import (
     activate_access_device,
     get_access_authenticator,
@@ -42,6 +43,9 @@ def create_session(
 
     if payment is None:
         raise LookupError("Payment not found")
+
+    if payment.idempotency_key == HOSTED_PAYMENT_TEST_KEY:
+        raise ValueError("Payment-only rehearsal does not include a Wi-Fi session")
 
     if payment.status != "successful":
         raise ValueError("Payment has not been confirmed")

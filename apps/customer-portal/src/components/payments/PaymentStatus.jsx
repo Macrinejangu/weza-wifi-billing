@@ -10,6 +10,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { demoDataEnabled } from '../../../../shared/demoMode.js'
+import { hostedPaymentTest } from '../../checkoutSettings.js'
 import { useCheckout } from '../../context/CheckoutContext'
 import { getCustomerPayment } from '../../services/api.js'
 
@@ -275,7 +276,9 @@ function PaymentStatusView({
         {view.note && (
           <p className="mt-4 rounded-xl bg-[#f0eef6] p-4 text-left text-sm leading-relaxed text-[#47415e]">
             {isCustomerStatus && isSuccessful
-              ? 'Your payment is confirmed. Please do not pay again for this purchase.'
+              ? hostedPaymentTest
+                ? 'Payment confirmed. This staging payment does not activate internet access.'
+                : 'Your payment is confirmed. Please do not pay again for this purchase.'
               : view.note}
           </p>
         )}
@@ -304,7 +307,7 @@ function PaymentStatusView({
             </>
           )}
 
-          {isSuccessful && !isPreview && (
+          {isSuccessful && !isPreview && !hostedPaymentTest && (
             <Link to={isCustomerStatus ? `/connection-status?payment=${transaction.id}` : '/connection-status'} className={primaryAction}>
               View connection status <ArrowRight aria-hidden="true" size={17} />
             </Link>
