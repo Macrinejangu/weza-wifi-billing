@@ -131,3 +131,40 @@ def test_log_contains_the_ids_and_a_masked_phone_only(db, purchase, caplog):
     assert f"payment_id={started.payment_id}" in caplog.text
     assert "254******678" in caplog.text
     assert PHONE not in caplog.text
+
+def test_hosted_rehearsal_limits_payment_and_never_creates_access(db, purchase, monkeypatch):
+    from app.services.session_service import create_session
+
+    monkeypatch.setenv("ENABLE_HOSTED_PAYMENT_TEST", "true")
+    monkeypatch.setenv("HOSTED_PAYMENT_TEST_CUSTOMER_ID", str(purchase.user_id))
+    monkeypatch.setenv("DARAJA_TEST_PHONE", PHONE)
+    monkeypatch.setenv("HOSTED_PAYMENT_TEST_PACKAGE_ID", str(purchase.package_id))
+    purchase.package_name = "Presentation demo - 10 minutes"
+    purchase.amount = 10
+    db.commit()
+
+    with pytest.raises(PurchaseNotPayable):
+        start_payment(db, purchase.id, "254712345679")
+    with pytest.raises(PurchaseNotPayable):
+        start_payment(db, purchase.id, PHONE, staff_id=purchase.user_id)
+    monkeypatch.setenv("HOSTED_PAYMENT_TEST_CUSTOMER_ID", str(purchase.user_id + 1))
+    with pytest.raises(PurchaseNotPayable):
+        start_payment(db, purchase.id, PHONE)
+    assert payment_count(db) == 0
+
+    monkeypatch.setenv("HOSTED_PAYMENT_TEST_CUSTOMER_ID", str(purchase.user_id))
+    started = start_payment(db, purchase.id, PHONE)
+    assert started.amount == 10
+    payment = db.get(Payment, started.payment_id)
+    payment.status = "failed"
+    db.commit()
+
+    with pytest.raises(PurchaseNotPayable):
+        start_payment(db, purchase.id, PHONE)
+    assert payment_count(db) == 1
+
+    payment.status = "successful"
+    db.commit()
+    monkeypatch.delenv("ENABLE_HOSTED_PAYMENT_TEST")
+    with pytest.raises(ValueError, match="does not include a Wi-Fi session"):
+        create_session(db, payment.id, verified_checkout=True)

@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Smartphone, Wifi } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { demoDataEnabled } from '../../../shared/demoMode.js'
-import { checkoutMode, packageSupportsCheckout } from '../checkoutSettings.js'
+import { checkoutMode, hostedPaymentTest, packageSupportsCheckout } from '../checkoutSettings.js'
 import { createCustomerPurchase, getCheckoutDeviceReference, startMpesaPayment, submitMockPayment } from '../services/api.js'
 
 const requireHotspotDevice = import.meta.env.VITE_REQUIRE_HOTSPOT_DEVICE === 'true'
@@ -217,6 +217,12 @@ export default function ConfirmPackage({ accessToken }) {
               {checkoutAvailable && !accessToken ? (
                 <>Sign in to continue. <Link to="/login" state={{ returnPackageId: selectedPackage.id }} className="underline">Sign in</Link></>
               ) : 'Live checkout is currently unavailable.'}
+            </p>
+          )}
+
+          {hostedPaymentTest && checkoutAvailable && (
+            <p className="mt-4 text-sm text-[#655f75]">
+              Staging payment test for the invited account. This payment does not activate internet access.
             </p>
           )}
 
